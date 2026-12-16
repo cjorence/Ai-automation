@@ -82,6 +82,8 @@ def test_mock_pipeline_high_urgency_and_approve_flow(tmp_path: Path) -> None:
         assert create_resp.status_code == 201
         lead = create_resp.json()
         assert lead["urgency"] == "High"
+        assert lead["category"] == "Outage & Hotfix"
+        assert lead["assigned_team"] == "Engineering Ops"
         assert lead["status"] == "New"
         assert lead["source_channel"] == "web_form"
         assert lead["triage_source"] == "mock"
@@ -202,6 +204,8 @@ async def test_gemini_structured_output_retry_and_fallback(tmp_path: Path) -> No
             parsed = LeadAnalysis(
                 summary="FinFlow AI needs a Stripe-to-Xero invoice reconciliation workflow this week.",
                 urgency="High",
+                category="API & Workflow Automation",
+                assigned_team="Automation Architects",
                 estimated_timeline="5-7 days",
                 drafted_reply="Hi Priya, thanks for reaching out to FinFlow AI. Let's scope your Stripe-to-Xero sync today.",
             )
@@ -232,6 +236,8 @@ async def test_gemini_structured_output_retry_and_fallback(tmp_path: Path) -> No
                 {
                     "summary": "FinFlow AI needs a Stripe-to-Xero invoice reconciliation workflow this week.",
                     "urgency": "High",
+                    "category": "API & Workflow Automation",
+                    "assigned_team": "Automation Architects",
                     "estimated_timeline": "5-7 days",
                     "drafted_reply": "Hi Priya, thanks for reaching out to FinFlow AI. Let's scope your Stripe-to-Xero sync today.",
                 }

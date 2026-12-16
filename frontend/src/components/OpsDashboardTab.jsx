@@ -268,9 +268,13 @@ export default function OpsDashboardTab({
                       <p className="line-clamp-2 text-xs leading-relaxed text-slate-700">
                         {lead.ai_summary}
                       </p>
-                      <span className="mt-1 inline-block text-[11px] text-slate-400">
-                        Est. {lead.estimated_timeline}
-                      </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
+                          {lead.category}
+                        </span>
+                        <span>&rarr; {lead.assigned_team}</span>
+                        <span className="text-slate-400">&middot; Est. {lead.estimated_timeline}</span>
+                      </div>
                     </td>
                     <td className="px-5 py-3.5 align-top whitespace-nowrap">
                       <UrgencyBadge urgency={lead.urgency} />

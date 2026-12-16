@@ -53,10 +53,10 @@ async def _ingest_lead_pipeline(
             """
             INSERT INTO leads (
                 client_name, client_email, company, raw_message,
-                ai_summary, urgency, estimated_timeline, drafted_reply,
+                ai_summary, urgency, category, assigned_team, estimated_timeline, drafted_reply,
                 status, source_channel, triage_source, webhook_status, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'New', ?, ?, 'pending', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', ?, ?, 'pending', ?, ?)
             """,
             (
                 payload.client_name,
@@ -65,6 +65,8 @@ async def _ingest_lead_pipeline(
                 payload.raw_message,
                 triage.ai_summary,
                 triage.urgency,
+                triage.category,
+                triage.assigned_team,
                 triage.estimated_timeline,
                 triage.drafted_reply,
                 source_channel,

@@ -295,7 +295,7 @@ export default function IntakeFormTab({ onLeadCreated, onOpenInDashboard }) {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
               <Zap className="h-3.5 w-3.5 text-indigo-500" />
-              Structured JSON triage + SQLite persistence
+              Structured Gemini triage + persistent DB
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -381,6 +381,14 @@ export default function IntakeFormTab({ onLeadCreated, onOpenInDashboard }) {
               <p className="mt-2.5 text-xs leading-relaxed text-slate-700">
                 {lastResult.ai_summary}
               </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                  {lastResult.category}
+                </span>
+                <span className="rounded-md bg-slate-200/70 px-2 py-0.5 font-medium text-slate-700">
+                  Route: {lastResult.assigned_team}
+                </span>
+              </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 text-xs text-slate-500">
                 <span>Est. Timeline: {lastResult.estimated_timeline}</span>
                 <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-200">

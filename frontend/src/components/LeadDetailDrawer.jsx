@@ -125,6 +125,14 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
             <p className="mt-2 text-sm leading-relaxed text-slate-800">
               {lead.ai_summary}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-md bg-white px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-200">
+                Category: {lead.category}
+              </span>
+              <span className="rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200">
+                Assigned Team: {lead.assigned_team}
+              </span>
+            </div>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5 text-indigo-500" />

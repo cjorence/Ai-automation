@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS leads (
     raw_message TEXT NOT NULL,
     ai_summary TEXT NOT NULL,
     urgency TEXT NOT NULL CHECK (urgency IN ('Low', 'Medium', 'High')),
+    category TEXT NOT NULL DEFAULT 'General Inquiry',
+    assigned_team TEXT NOT NULL DEFAULT 'Solutions Sales',
     estimated_timeline TEXT NOT NULL,
     drafted_reply TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Approved', 'Rejected')),
@@ -53,6 +55,8 @@ POSTGRES_SCHEMA_STATEMENTS = (
         raw_message TEXT NOT NULL,
         ai_summary TEXT NOT NULL,
         urgency TEXT NOT NULL CHECK (urgency IN ('Low', 'Medium', 'High')),
+        category TEXT NOT NULL DEFAULT 'General Inquiry',
+        assigned_team TEXT NOT NULL DEFAULT 'Solutions Sales',
         estimated_timeline TEXT NOT NULL,
         drafted_reply TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Approved', 'Rejected')),
@@ -132,6 +136,12 @@ def init_db(settings: Settings) -> None:
             conn.execute(
                 "ALTER TABLE leads ADD COLUMN IF NOT EXISTS source_channel TEXT NOT NULL DEFAULT 'web_form'"
             )
+            conn.execute(
+                "ALTER TABLE leads ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'General Inquiry'"
+            )
+            conn.execute(
+                "ALTER TABLE leads ADD COLUMN IF NOT EXISTS assigned_team TEXT NOT NULL DEFAULT 'Solutions Sales'"
+            )
             conn.commit()
         return
 
@@ -143,6 +153,14 @@ def init_db(settings: Settings) -> None:
         if "source_channel" not in cols:
             conn.execute(
                 "ALTER TABLE leads ADD COLUMN source_channel TEXT NOT NULL DEFAULT 'web_form'"
+            )
+        if "category" not in cols:
+            conn.execute(
+                "ALTER TABLE leads ADD COLUMN category TEXT NOT NULL DEFAULT 'General Inquiry'"
+            )
+        if "assigned_team" not in cols:
+            conn.execute(
+                "ALTER TABLE leads ADD COLUMN assigned_team TEXT NOT NULL DEFAULT 'Solutions Sales'"
             )
         conn.commit()
 

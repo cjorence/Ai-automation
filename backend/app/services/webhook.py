@@ -32,6 +32,7 @@ def _build_webhook_payload(
         return {
             "text": (
                 f":rotating_light: *High-Urgency Lead #{lead_id}* — *{company}* ({client_name})\n"
+                f"• *Category:* {triage.category} | *Routed To:* {triage.assigned_team}\n"
                 f"• *Email:* {client_email}\n"
                 f"• *Timeline:* {triage.estimated_timeline}\n"
                 f"• *Summary:* {triage.ai_summary}"
@@ -39,7 +40,7 @@ def _build_webhook_payload(
         }
 
     return {
-        "content": f"🚨 **High-Urgency Lead #{lead_id}** from **{company}**",
+        "content": f"🚨 **High-Urgency Lead #{lead_id}** from **{company}** ({triage.assigned_team})",
         "embeds": [
             {
                 "title": f"{client_name} — {company}",
@@ -47,6 +48,8 @@ def _build_webhook_payload(
                 "description": triage.ai_summary,
                 "fields": [
                     {"name": "Urgency", "value": triage.urgency, "inline": True},
+                    {"name": "Category", "value": triage.category, "inline": True},
+                    {"name": "Assigned Team", "value": triage.assigned_team, "inline": True},
                     {"name": "Est. Timeline", "value": triage.estimated_timeline, "inline": True},
                     {"name": "Client Email", "value": client_email, "inline": False},
                 ],

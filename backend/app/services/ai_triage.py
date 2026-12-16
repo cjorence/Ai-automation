@@ -17,6 +17,8 @@ SYSTEM_PROMPT = """You are an AI Operations & Lead Triage specialist for a softw
 Analyze the inbound client lead and return structured JSON matching the LeadAnalysis schema:
 - "summary": 1 concise sentence summarizing what the client needs and their business context.
 - "urgency": "Low", "Medium", or "High" (High = active outage, immediate launch deadline <= 2 weeks, executive escalation, or high-value urgent migration; Medium = upcoming project in 2-8 weeks or clear active need; Low = early exploration, general question, or flexible timeline).
+- "category": one of "Outage & Hotfix", "API & Workflow Automation", "Website & App Build", or "General Inquiry".
+- "assigned_team": route to "Engineering Ops" (for outages/hotfixes), "Automation Architects" (for API/webhook/workflow integrations), "Product Studio" (for websites/dashboards/apps), or "Solutions Sales" (for general/early exploration).
 - "estimated_timeline": realistic delivery estimate (e.g., "3-5 days (rapid hotfix)", "2-3 weeks", "4-6 weeks").
 - "drafted_reply": warm, professional, actionable email reply addressed to the client by first name, referencing their company and specific request, and proposing a concrete next step."""
 
@@ -74,9 +76,21 @@ def _analysis_to_triage(analysis: LeadAnalysis) -> TriageResult:
     return TriageResult(
         ai_summary=analysis.summary,
         urgency=analysis.urgency,
+        category=analysis.category,
+        assigned_team=analysis.assigned_team,
         estimated_timeline=analysis.estimated_timeline,
         drafted_reply=analysis.drafted_reply,
     )
+
+
+def _infer_category_and_team(text: str, urgency: str) -> tuple[str, str]:
+    if urgency == "High" or any(kw in text for kw in ("outage", "down", "broken", "failing", "hotfix")):
+        return "Outage & Hotfix", "Engineering Ops"
+    if any(kw in text for kw in ("automate", "automation", "integrate", "integration", "workflow", "webhook", "api", "crm")):
+        return "API & Workflow Automation", "Automation Architects"
+    if any(kw in text for kw in ("website", "site", "app", "dashboard", "portal", "internal tool")):
+        return "Website & App Build", "Product Studio"
+    return "General Inquiry", "Solutions Sales"
 
 
 def build_deterministic_triage(lead: LeadCreate) -> TriageResult:
@@ -133,9 +147,13 @@ def build_deterministic_triage(lead: LeadCreate) -> TriageResult:
         f"AI Automation & Operations Team"
     )
 
+    category, assigned_team = _infer_category_and_team(text, urgency)
+
     return TriageResult(
         ai_summary=ai_summary,
         urgency=urgency,
+        category=category,
+        assigned_team=assigned_team,
         estimated_timeline=timeline,
         drafted_reply=drafted_reply,
     )

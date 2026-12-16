@@ -6,6 +6,18 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 UrgencyLevel = Literal["Low", "Medium", "High"]
 LeadStatus = Literal["New", "Approved", "Rejected"]
 LogStatus = Literal["success", "warning", "error", "skipped"]
+LeadCategory = Literal[
+    "Outage & Hotfix",
+    "API & Workflow Automation",
+    "Website & App Build",
+    "General Inquiry",
+]
+AssignedTeam = Literal[
+    "Engineering Ops",
+    "Automation Architects",
+    "Product Studio",
+    "Solutions Sales",
+]
 
 
 def _strip_and_require(value: str, field_label: str, min_len: int = 1) -> str:
@@ -49,6 +61,8 @@ class LeadAnalysis(BaseModel):
 
     summary: str = Field(..., min_length=10, max_length=500)
     urgency: UrgencyLevel
+    category: LeadCategory
+    assigned_team: AssignedTeam
     estimated_timeline: str = Field(..., min_length=3, max_length=120)
     drafted_reply: str = Field(..., min_length=20, max_length=3000)
 
@@ -66,6 +80,8 @@ class TriageResult(BaseModel):
 
     ai_summary: str = Field(..., min_length=10, max_length=500)
     urgency: UrgencyLevel
+    category: LeadCategory = "General Inquiry"
+    assigned_team: AssignedTeam = "Solutions Sales"
     estimated_timeline: str = Field(..., min_length=3, max_length=120)
     drafted_reply: str = Field(..., min_length=20, max_length=3000)
 
@@ -122,6 +138,8 @@ class LeadOut(BaseModel):
     raw_message: str
     ai_summary: str
     urgency: UrgencyLevel
+    category: str = "General Inquiry"
+    assigned_team: str = "Solutions Sales"
     estimated_timeline: str
     drafted_reply: str
     status: LeadStatus
