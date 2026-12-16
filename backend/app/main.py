@@ -163,6 +163,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             "email_mode": "resend" if settings.resend_enabled else "simulated",
             "database_mode": "postgres" if settings.use_postgres else "sqlite",
             "webhook_secret_required": bool(settings.webhook_secret),
+            "public_form_url": settings.public_form_url,
         }
 
     @app.get("/api/metrics", response_model=MetricsOut)

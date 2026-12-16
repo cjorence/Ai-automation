@@ -30,6 +30,7 @@ def _make_settings(
         resend_api_key=resend_api_key,
         resend_from_email="AI Ops <onboarding@resend.dev>",
         webhook_secret=webhook_secret,
+        public_form_url="",
         database_url="",
         database_path=str(tmp_path / "test_leads.db"),
         cors_origins=["http://localhost:5173"],

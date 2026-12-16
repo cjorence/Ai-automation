@@ -23,6 +23,7 @@ class Settings:
     resend_api_key: str
     resend_from_email: str
     webhook_secret: str
+    public_form_url: str
     database_url: str
     database_path: str
     cors_origins: list[str]
@@ -72,6 +73,7 @@ def get_settings() -> Settings:
             or "AI Ops Automation <onboarding@resend.dev>"
         ),
         webhook_secret=os.getenv("WEBHOOK_SECRET", "").strip(),
+        public_form_url=os.getenv("PUBLIC_FORM_URL", "").strip(),
         database_url=os.getenv("DATABASE_URL", "").strip(),
         database_path=db_path,
         cors_origins=origins,

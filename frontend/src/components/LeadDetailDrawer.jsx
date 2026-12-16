@@ -46,7 +46,7 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
   async function handleApprove() {
     setError("");
     if (draftedReply.trim().length < 10) {
-      setError("Reply must be at least 10 characters before dispatching.");
+      setError("Please enter at least 10 characters before sending.");
       return;
     }
     setBusyAction("approve");
@@ -54,7 +54,7 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
       const updated = await approveLead(lead.id, draftedReply);
       onLeadUpdated(updated);
     } catch (err) {
-      setError(err.message || "Failed to approve lead.");
+      setError(err.message || "Unable to send reply.");
     } finally {
       setBusyAction("");
     }
@@ -64,10 +64,10 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
     setError("");
     setBusyAction("reject");
     try {
-      const updated = await rejectLead(lead.id, "Marked rejected during ops review.");
+      const updated = await rejectLead(lead.id, "Declined during team review.");
       onLeadUpdated(updated);
     } catch (err) {
-      setError(err.message || "Failed to reject lead.");
+      setError(err.message || "Unable to update status.");
     } finally {
       setBusyAction("");
     }
@@ -81,12 +81,11 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-slate-400">#{lead.id}</span>
               <UrgencyBadge urgency={lead.urgency} />
               <LeadStatusBadge status={lead.status} />
               <SourceChannelBadge channel={lead.source_channel} />
             </div>
-            <h3 className="mt-1.5 text-lg font-semibold text-slate-900">
+            <h3 className="mt-2 text-lg font-semibold text-slate-900">
               {lead.client_name}
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -112,61 +111,55 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
 
         {/* Drawer Body */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-          {/* AI Triage Card */}
+          {/* Summary & Routing */}
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                AI Triage Assessment
-              </span>
-              <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-200">
-                {lead.triage_source}
-              </span>
-            </div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+              Summary &amp; Routing
+            </span>
             <p className="mt-2 text-sm leading-relaxed text-slate-800">
               {lead.ai_summary}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-md bg-white px-2.5 py-1 font-medium text-indigo-700 ring-1 ring-indigo-200">
-                Category: {lead.category}
+                {lead.category}
               </span>
               <span className="rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200">
-                Assigned Team: {lead.assigned_team}
+                Assigned to: {lead.assigned_team}
               </span>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-indigo-500" />
-                Est. Timeline: <strong>{lead.estimated_timeline}</strong>
-              </span>
-              <span>
-                Webhook: <strong className="font-mono">{lead.webhook_status}</strong>
-              </span>
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-600">
+              <Clock className="h-3.5 w-3.5 text-indigo-500" />
+              Estimated Timeline: <strong>{lead.estimated_timeline}</strong>
             </div>
           </div>
 
-          {/* Raw Client Message */}
+          {/* Client Message */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Original Client Inquiry
+              Client Message
             </h4>
             <p className="mt-2 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-700">
               {lead.raw_message}
             </p>
           </div>
 
-          {/* Editable Drafted Reply */}
+          {/* Editable Suggested Reply */}
           <div>
             <div className="flex items-center justify-between">
               <label
                 htmlFor="drafted_reply_editor"
                 className="text-xs font-semibold uppercase tracking-wide text-slate-500"
               >
-                AI-Drafted Response (Human-in-the-Loop Review)
+                Suggested Reply
               </label>
-              {isApproved && (
+              {isApproved ? (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
                   <CheckCheck className="h-3.5 w-3.5" />
-                  Dispatched
+                  Sent to client
+                </span>
+              ) : (
+                <span className="text-[11px] text-slate-400">
+                  Review or edit before sending
                 </span>
               )}
             </div>
@@ -186,10 +179,10 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
             </div>
           )}
 
-          {/* Automation Activity Log */}
+          {/* Activity Timeline */}
           <div>
             <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Automation Activity Log
+              Activity Timeline
             </h4>
             <ActivityLogTimeline logs={lead.logs} />
           </div>
@@ -209,11 +202,18 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
               ) : (
                 <XCircle className="h-4 w-4 text-slate-500" />
               )}
-              Reject
+              Decline
             </button>
           ) : (
             <span className="text-xs text-slate-500">
-              Current status: <strong>{lead.status}</strong>
+              Status:{" "}
+              <strong>
+                {lead.status === "Approved"
+                  ? "Sent"
+                  : lead.status === "Rejected"
+                  ? "Declined"
+                  : "Needs Review"}
+              </strong>
             </span>
           )}
 
@@ -226,17 +226,19 @@ export default function LeadDetailDrawer({ lead, onClose, onLeadUpdated }) {
             {busyAction === "approve" ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Dispatching...
+                Sending...
               </>
             ) : isApproved ? (
               <>
                 <CheckCheck className="h-4 w-4" />
-                Approved &amp; Dispatched
+                Reply Sent
               </>
             ) : (
               <>
                 <Send className="h-4 w-4" />
-                {lead.status === "Rejected" ? "Re-open & Approve" : "Approve & Dispatch"}
+                {lead.status === "Rejected"
+                  ? "Re-open & Send Email"
+                  : "Approve & Send Email"}
               </>
             )}
           </button>
