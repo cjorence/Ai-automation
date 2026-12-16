@@ -1,0 +1,41 @@
+# Environment & secrets (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+*.key
+*.pem
+*.crt
+*.p12
+*credentials*.json
+*secrets*.json
+
+# Local databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.log
+
+# Python
+.venv/
+backend/.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Vite build outputs
+node_modules/
+frontend/dist/
+.vite/
+
+# OS / Editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
