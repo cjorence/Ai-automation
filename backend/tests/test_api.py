@@ -12,6 +12,7 @@ from app.main import create_app
 from app.schemas import LeadAnalysis, LeadCreate
 from app.services.ai_triage import run_ai_triage
 from app.services.email_dispatch import dispatch_approved_email
+from app.services.events import LeadEventBus
 from app.services.webhook import dispatch_high_urgency_webhook
 
 
@@ -318,3 +319,20 @@ async def test_webhook_and_resend_email_dispatch(tmp_path: Path) -> None:
         )
     assert receipt.mode == "resend"
     assert receipt.message_id == "re_msg_987"
+
+
+def test_sse_event_bus_broadcast_and_cleanup() -> None:
+    bus = LeadEventBus()
+    q1 = bus.subscribe()
+    q2 = bus.subscribe()
+    bus.publish("lead_created", 101)
+    frame1 = q1.get_nowait()
+    frame2 = q2.get_nowait()
+    assert frame1.startswith("event: lead_created\n")
+    assert '"lead_id": 101' in frame1
+    assert frame1 == frame2
+
+    bus.unsubscribe(q1)
+    bus.publish("lead_updated", 101)
+    assert q1.empty()
+    assert '"event": "lead_updated"' in q2.get_nowait()

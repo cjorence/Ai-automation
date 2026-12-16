@@ -1,13 +1,14 @@
 """FastAPI application for AI Lead Triage & Internal Ops Automation."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import hmac
 from pathlib import Path
 import time
 from typing import Any, Optional
-from fastapi import Body, FastAPI, Header, HTTPException, Query
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
@@ -23,6 +24,7 @@ from app.schemas import (
 )
 from app.services.ai_triage import run_ai_triage
 from app.services.email_dispatch import dispatch_approved_email
+from app.services.events import LeadEventBus
 from app.services.inbound_adapter import parse_external_webhook
 from app.services.webhook import dispatch_high_urgency_webhook
 
@@ -41,6 +43,7 @@ async def _ingest_lead_pipeline(
     *,
     source_channel: str,
     settings: Settings,
+    event_bus: Optional[LeadEventBus] = None,
 ) -> LeadOut:
     """Shared automation pipeline for both built-in form and external app webhooks."""
     received_start = time.perf_counter()
@@ -126,12 +129,15 @@ async def _ingest_lead_pipeline(
         row = db.fetchone("SELECT * FROM leads WHERE id = ?", (lead_id,))
         logs = fetch_logs_for_lead(db, lead_id)
         assert row is not None
+        if event_bus is not None:
+            event_bus.publish("lead_created", lead_id)
         return _row_to_lead_out(row, logs)
 
 
 def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     """Application factory so tests can inject isolated SQLite paths and settings."""
     settings = custom_settings or get_settings()
+    event_bus = LeadEventBus()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -165,6 +171,36 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             "webhook_secret_required": bool(settings.webhook_secret),
             "public_form_url": settings.public_form_url,
         }
+
+    @app.get("/api/events")
+    async def stream_lead_events(request: Request) -> StreamingResponse:
+        queue = event_bus.subscribe()
+
+        async def event_generator():
+            try:
+                yield ": connected\n\n"
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        frame = await asyncio.wait_for(queue.get(), timeout=20.0)
+                        yield frame
+                    except asyncio.TimeoutError:
+                        yield ": keepalive\n\n"
+            except asyncio.CancelledError:
+                pass
+            finally:
+                event_bus.unsubscribe(queue)
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.get("/api/metrics", response_model=MetricsOut)
     def get_metrics() -> MetricsOut:
@@ -238,6 +274,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             payload,
             source_channel="web_form",
             settings=settings,
+            event_bus=event_bus,
         )
 
     @app.post("/api/webhooks/inbound", response_model=LeadOut, status_code=201)
@@ -260,6 +297,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             lead_payload,
             source_channel=source_channel,
             settings=settings,
+            event_bus=event_bus,
         )
 
     @app.post("/api/leads/{lead_id}/approve", response_model=LeadOut)
@@ -324,6 +362,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             updated = db.fetchone("SELECT * FROM leads WHERE id = ?", (lead_id,))
             assert updated is not None
             logs = fetch_logs_for_lead(db, lead_id)
+            event_bus.publish("lead_updated", lead_id)
             return _row_to_lead_out(updated, logs)
 
     @app.post("/api/leads/{lead_id}/reject", response_model=LeadOut)
@@ -355,6 +394,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             updated = db.fetchone("SELECT * FROM leads WHERE id = ?", (lead_id,))
             assert updated is not None
             logs = fetch_logs_for_lead(db, lead_id)
+            event_bus.publish("lead_updated", lead_id)
             return _row_to_lead_out(updated, logs)
 
     # Serve built React SPA when frontend/dist exists (single-URL Render/Docker deploy)

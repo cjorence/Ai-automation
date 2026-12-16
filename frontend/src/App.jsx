@@ -4,6 +4,8 @@ import { fetchHealth, fetchLeads, fetchMetrics } from "./api";
 import LeadDetailDrawer from "./components/LeadDetailDrawer";
 import OpsDashboardTab from "./components/OpsDashboardTab";
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+
 const DEFAULT_METRICS = {
   total_leads: 0,
   high_urgency_count: 0,
@@ -12,8 +14,6 @@ const DEFAULT_METRICS = {
   rejected_count: 0,
   time_saved_minutes: 0,
 };
-
-const AUTO_REFRESH_MS = 4000;
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -24,6 +24,7 @@ export default function App() {
   const [selectedLead, setSelectedLead] = useState(null);
   const [apiError, setApiError] = useState("");
   const inFlightRef = useRef(false);
+  const hasOpenedStreamRef = useRef(false);
 
   const loadDashboardData = useCallback(
     async ({ silent = false } = {}) => {
@@ -60,7 +61,7 @@ export default function App() {
     loadDashboardData({ silent: false });
   }, [loadDashboardData]);
 
-  // Keep dashboard automatically in sync without manual page refreshes
+  // Subscribe to instant Server-Sent Events (SSE) pushes from FastAPI
   useEffect(() => {
     const refreshSilently = () => {
       if (document.visibilityState === "visible") {
@@ -68,12 +69,28 @@ export default function App() {
       }
     };
 
-    const intervalId = setInterval(refreshSilently, AUTO_REFRESH_MS);
+    const eventSource = new EventSource(`${API_BASE}/api/events`);
+
+    const onPushEvent = () => {
+      loadDashboardData({ silent: true });
+    };
+
+    eventSource.addEventListener("lead_created", onPushEvent);
+    eventSource.addEventListener("lead_updated", onPushEvent);
+    eventSource.onopen = () => {
+      if (hasOpenedStreamRef.current) {
+        loadDashboardData({ silent: true });
+      }
+      hasOpenedStreamRef.current = true;
+    };
+
     window.addEventListener("focus", refreshSilently);
     document.addEventListener("visibilitychange", refreshSilently);
 
     return () => {
-      clearInterval(intervalId);
+      eventSource.removeEventListener("lead_created", onPushEvent);
+      eventSource.removeEventListener("lead_updated", onPushEvent);
+      eventSource.close();
       window.removeEventListener("focus", refreshSilently);
       document.removeEventListener("visibilitychange", refreshSilently);
     };
