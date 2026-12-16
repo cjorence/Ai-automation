@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, Inbox } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { fetchHealth, fetchLeads, fetchMetrics } from "./api";
 import LeadDetailDrawer from "./components/LeadDetailDrawer";
 import OpsDashboardTab from "./components/OpsDashboardTab";
@@ -107,9 +107,11 @@ export default function App() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <Inbox className="h-5 w-5" />
-            </div>
+            <img
+              src="/logo.svg"
+              alt="Client Operations Hub logo"
+              className="h-10 w-10 rounded-xl shadow-sm"
+            />
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
