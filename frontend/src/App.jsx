@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Inbox } from "lucide-react";
 import { fetchHealth, fetchLeads, fetchMetrics } from "./api";
 import LeadDetailDrawer from "./components/LeadDetailDrawer";
@@ -13,6 +13,8 @@ const DEFAULT_METRICS = {
   time_saved_minutes: 0,
 };
 
+const AUTO_REFRESH_MS = 4000;
+
 export default function App() {
   const [health, setHealth] = useState(null);
   const [metrics, setMetrics] = useState(DEFAULT_METRICS);
@@ -21,23 +23,32 @@ export default function App() {
   const [loadingDashboard, setLoadingDashboard] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [apiError, setApiError] = useState("");
+  const inFlightRef = useRef(false);
 
-  const loadDashboardData = useCallback(async () => {
-    setLoadingDashboard(true);
-    try {
-      const [metricsData, leadsData] = await Promise.all([
-        fetchMetrics(),
-        fetchLeads(filters),
-      ]);
-      setMetrics(metricsData);
-      setLeads(leadsData);
-      setApiError("");
-    } catch (err) {
-      setApiError(err.message || "Unable to connect to the server.");
-    } finally {
-      setLoadingDashboard(false);
-    }
-  }, [filters]);
+  const loadDashboardData = useCallback(
+    async ({ silent = false } = {}) => {
+      if (silent && inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setLoadingDashboard(true);
+      try {
+        const [metricsData, leadsData] = await Promise.all([
+          fetchMetrics(),
+          fetchLeads(filters),
+        ]);
+        setMetrics(metricsData);
+        setLeads(leadsData);
+        setApiError("");
+      } catch (err) {
+        if (!silent) {
+          setApiError(err.message || "Unable to connect to the server.");
+        }
+      } finally {
+        inFlightRef.current = false;
+        if (!silent) setLoadingDashboard(false);
+      }
+    },
+    [filters]
+  );
 
   useEffect(() => {
     fetchHealth()
@@ -46,12 +57,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadDashboardData();
+    loadDashboardData({ silent: false });
+  }, [loadDashboardData]);
+
+  // Keep dashboard automatically in sync without manual page refreshes
+  useEffect(() => {
+    const refreshSilently = () => {
+      if (document.visibilityState === "visible") {
+        loadDashboardData({ silent: true });
+      }
+    };
+
+    const intervalId = setInterval(refreshSilently, AUTO_REFRESH_MS);
+    window.addEventListener("focus", refreshSilently);
+    document.addEventListener("visibilitychange", refreshSilently);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener("focus", refreshSilently);
+      document.removeEventListener("visibilitychange", refreshSilently);
+    };
   }, [loadDashboardData]);
 
   function handleLeadUpdated(updatedLead) {
     setSelectedLead(updatedLead);
-    loadDashboardData();
+    loadDashboardData({ silent: true });
   }
 
   return (
@@ -94,8 +124,8 @@ export default function App() {
             )}
             {health ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                System Active
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                Live Sync Active
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">
@@ -120,7 +150,7 @@ export default function App() {
           metrics={metrics}
           filters={filters}
           onFilterChange={setFilters}
-          onRefresh={loadDashboardData}
+          onRefresh={() => loadDashboardData({ silent: false })}
           loading={loadingDashboard}
           onSelectLead={setSelectedLead}
         />
