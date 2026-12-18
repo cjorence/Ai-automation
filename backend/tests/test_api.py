@@ -151,13 +151,19 @@ def test_external_tally_webhook_and_secret_guard(tmp_path: Path) -> None:
             "/api/webhooks/inbound?token=top-secret-123",
             json=tally_payload,
         )
-        assert ok.status_code == 201
-        lead = ok.json()
+        assert ok.status_code == 202
+        created_id = ok.json()["id"]
+        lead = client.get(f"/api/leads/{created_id}").json()
         assert lead["source_channel"] == "tally_webhook"
         assert lead["client_name"] == "Noah Kim"
         assert lead["client_email"] == "noah@pulsegrid.io"
         assert lead["company"] == "PulseGrid"
         assert lead["urgency"] == "High"
+        assert [log["step"] for log in lead["logs"]] == [
+            "Form Received",
+            "Gemini Parsed",
+            "Webhook Fired",
+        ]
 
 
 def test_list_filters_and_reject_flow(tmp_path: Path) -> None:

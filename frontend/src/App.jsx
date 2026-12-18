@@ -38,6 +38,15 @@ export default function App() {
         ]);
         setMetrics(metricsData);
         setLeads(leadsData);
+        setSelectedLead((prev) => {
+          if (!prev) return prev;
+          const fresh = leadsData.find((item) => item.id === prev.id);
+          if (!fresh) return prev;
+          if (prev.triage_source === "processing" && fresh.triage_source !== "processing") {
+            return fresh;
+          }
+          return prev;
+        });
         setApiError("");
       } catch (err) {
         if (!silent) {

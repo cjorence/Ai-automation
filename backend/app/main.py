@@ -6,7 +6,7 @@ import hmac
 from pathlib import Path
 import time
 from typing import Any, Optional
-from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
+from fastapi import BackgroundTasks, Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,6 +36,128 @@ def _row_to_lead_out(row: dict, logs: list[dict]) -> LeadOut:
     data = dict(row)
     data["logs"] = logs
     return LeadOut(**data)
+
+
+async def _create_pending_lead(
+    payload: LeadCreate,
+    *,
+    source_channel: str,
+    settings: Settings,
+    event_bus: Optional[LeadEventBus] = None,
+) -> LeadOut:
+    """Persist an incoming lead immediately so external webhooks never time out."""
+    now = utc_now_iso()
+    with get_connection(settings) as db:
+        lead_id = db.execute_insert(
+            """
+            INSERT INTO leads (
+                client_name, client_email, company, raw_message,
+                ai_summary, urgency, category, assigned_team, estimated_timeline, drafted_reply,
+                status, source_channel, triage_source, webhook_status, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, 'Medium', 'General Inquiry', 'Solutions Sales', 'Pending review', ?, 'New', ?, 'processing', 'pending', ?, ?)
+            """,
+            (
+                payload.client_name,
+                str(payload.client_email),
+                payload.company,
+                payload.raw_message,
+                f"Processing inquiry from {payload.company}...",
+                f"Hi {payload.client_name.split()[0]},\n\nThank you for reaching out. Our team is reviewing your inquiry.",
+                source_channel,
+                now,
+                now,
+            ),
+        )
+        origin_label = (
+            f"external webhook ({source_channel})"
+            if source_channel != "web_form"
+            else "built-in intake form"
+        )
+        insert_log(
+            db,
+            lead_id=lead_id,
+            step="Form Received",
+            status="success",
+            detail=f"Validated submission via {origin_label} from {payload.client_name} ({payload.company}).",
+            duration_ms=1,
+        )
+        db.commit()
+        row = db.fetchone("SELECT * FROM leads WHERE id = ?", (lead_id,))
+        logs = fetch_logs_for_lead(db, lead_id)
+        assert row is not None
+        if event_bus is not None:
+            event_bus.publish("lead_created", lead_id)
+        return _row_to_lead_out(row, logs)
+
+
+async def _finalize_lead_triage_background(
+    lead_id: int,
+    payload: LeadCreate,
+    *,
+    settings: Settings,
+    event_bus: Optional[LeadEventBus] = None,
+) -> None:
+    """Run AI triage and Discord/Slack notification asynchronously after webhook ACK."""
+    triage_output = await run_ai_triage(payload, settings)
+    triage = triage_output.result
+
+    with get_connection(settings) as db:
+        db.execute(
+            """
+            UPDATE leads
+            SET ai_summary = ?, urgency = ?, category = ?, assigned_team = ?,
+                estimated_timeline = ?, drafted_reply = ?, triage_source = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                triage.ai_summary,
+                triage.urgency,
+                triage.category,
+                triage.assigned_team,
+                triage.estimated_timeline,
+                triage.drafted_reply,
+                triage_output.source,
+                utc_now_iso(),
+                lead_id,
+            ),
+        )
+        insert_log(
+            db,
+            lead_id=lead_id,
+            step="Gemini Parsed",
+            status=triage_output.log_status,
+            detail=triage_output.log_detail,
+            duration_ms=triage_output.duration_ms,
+        )
+        db.commit()
+
+    webhook_outcome = await dispatch_high_urgency_webhook(
+        lead_id=lead_id,
+        client_name=payload.client_name,
+        client_email=str(payload.client_email),
+        company=payload.company,
+        triage=triage,
+        settings=settings,
+    )
+
+    with get_connection(settings) as db:
+        db.execute(
+            "UPDATE leads SET webhook_status = ?, updated_at = ? WHERE id = ?",
+            (webhook_outcome.webhook_status, utc_now_iso(), lead_id),
+        )
+        insert_log(
+            db,
+            lead_id=lead_id,
+            step="Webhook Fired",
+            status=webhook_outcome.log_status,
+            detail=webhook_outcome.log_detail,
+            duration_ms=webhook_outcome.duration_ms,
+        )
+        db.commit()
+
+    if event_bus is not None:
+        event_bus.publish("lead_updated", lead_id)
 
 
 async def _ingest_lead_pipeline(
@@ -277,8 +399,9 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             event_bus=event_bus,
         )
 
-    @app.post("/api/webhooks/inbound", response_model=LeadOut, status_code=201)
+    @app.post("/api/webhooks/inbound", response_model=LeadOut, status_code=202)
     async def inbound_webhook(
+        background_tasks: BackgroundTasks,
         payload: dict[str, Any] = Body(...),
         token: Optional[str] = Query(default=None),
         x_webhook_secret: Optional[str] = Header(default=None),
@@ -293,12 +416,20 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-        return await _ingest_lead_pipeline(
+        created = await _create_pending_lead(
             lead_payload,
             source_channel=source_channel,
             settings=settings,
             event_bus=event_bus,
         )
+        background_tasks.add_task(
+            _finalize_lead_triage_background,
+            created.id,
+            lead_payload,
+            settings=settings,
+            event_bus=event_bus,
+        )
+        return created
 
     @app.post("/api/leads/{lead_id}/approve", response_model=LeadOut)
     async def approve_lead(lead_id: int, payload: ApproveLeadRequest | None = None) -> LeadOut:
