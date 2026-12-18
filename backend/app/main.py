@@ -282,7 +282,6 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/health")
     def health_check() -> dict:
-        init_db(settings)
         return {
             "status": "ok",
             "ai_mode": "gemini" if settings.ai_live_enabled else "mock",
